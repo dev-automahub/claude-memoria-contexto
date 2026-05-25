@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gestão de Memória e Contexto · Claude Code</title>
+<style>
+  :root{
+    --bg:#fbfbfd; --surface:#ffffff; --ink:#1d1d1f; --ink-soft:#515154;
+    --line:#e5e5e7; --accent:#0071e3; --accent-soft:#f0f7ff;
+    --warn-bg:#fff8ec; --warn-line:#f0d9a8; --warn-ink:#7a5a12;
+    --good:#1d8a4e; --bad:#c0392b;
+    --code-bg:#1d1d1f; --code-ink:#f5f5f7;
+    --radius:14px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    background:var(--bg); color:var(--ink);
+    line-height:1.6; -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:820px;margin:0 auto;padding:0 24px}
+
+  /* Hero */
+  header.hero{text-align:center;padding:96px 24px 72px}
+  header.hero .kicker{
+    font-size:13px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;
+    color:var(--accent);margin-bottom:18px;
+  }
+  header.hero h1{
+    font-size:clamp(34px,6vw,56px);font-weight:700;letter-spacing:-.02em;
+    line-height:1.08;margin-bottom:20px;
+  }
+  header.hero p.lead{
+    font-size:clamp(17px,2.4vw,21px);color:var(--ink-soft);
+    max-width:600px;margin:0 auto;
+  }
+  header.hero .meta{margin-top:28px;font-size:13px;color:var(--ink-soft)}
+
+  /* Sections */
+  section{padding:40px 0;border-top:1px solid var(--line)}
+  section:first-of-type{border-top:none}
+  .secnum{font-size:13px;font-weight:600;color:var(--accent);letter-spacing:.04em;margin-bottom:8px}
+  h2{font-size:clamp(24px,3.6vw,32px);font-weight:700;letter-spacing:-.015em;margin-bottom:20px;line-height:1.15}
+  h3{font-size:19px;font-weight:600;margin:28px 0 12px;letter-spacing:-.01em}
+  p{margin-bottom:16px;color:var(--ink-soft)}
+  p strong, li strong{color:var(--ink);font-weight:600}
+  ul,ol{margin:0 0 16px 22px;color:var(--ink-soft)}
+  li{margin-bottom:8px}
+
+  /* Tables */
+  table{width:100%;border-collapse:collapse;margin:20px 0;font-size:15px;
+    background:var(--surface);border-radius:var(--radius);overflow:hidden;
+    box-shadow:0 1px 3px rgba(0,0,0,.04);border:1px solid var(--line)}
+  th,td{text-align:left;padding:13px 16px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{background:#f7f7f9;font-weight:600;color:var(--ink);font-size:13px;letter-spacing:.02em}
+  tr:last-child td{border-bottom:none}
+  td:first-child{color:var(--ink);font-weight:500}
+  code{font-family:"SF Mono",ui-monospace,Menlo,Consolas,monospace;
+    background:#f0f0f2;padding:2px 6px;border-radius:5px;font-size:.88em;color:#1d1d1f}
+
+  /* Code blocks */
+  pre{background:var(--code-bg);color:var(--code-ink);padding:18px 20px;border-radius:var(--radius);
+    overflow-x:auto;margin:16px 0;font-size:14px;line-height:1.5}
+  pre code{background:none;color:inherit;padding:0;font-size:14px}
+
+  /* Callouts */
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+    padding:24px;margin:20px 0;box-shadow:0 1px 3px rgba(0,0,0,.04)}
+  .rule{background:var(--accent-soft);border:1px solid #cfe5ff;border-radius:var(--radius);
+    padding:20px 24px;margin:24px 0}
+  .rule strong{color:var(--accent)}
+  .warn{background:var(--warn-bg);border:1px solid var(--warn-line);border-radius:var(--radius);
+    padding:18px 22px;margin:20px 0;font-size:15px;color:var(--warn-ink)}
+  .warn strong{color:var(--warn-ink)}
+  .good{color:var(--good);font-weight:600}
+  .bad{color:var(--bad);font-weight:600}
+
+  /* Layer cards */
+  .layers{display:grid;gap:12px;margin:20px 0}
+  .layer{display:grid;grid-template-columns:38px 1fr;gap:16px;align-items:start;
+    background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:18px 20px}
+  .layer .n{width:38px;height:38px;border-radius:50%;background:var(--accent);color:#fff;
+    display:flex;align-items:center;justify-content:center;font-weight:700;font-size:16px}
+  .layer h4{font-size:16px;font-weight:600;margin-bottom:4px}
+  .layer p{margin:0;font-size:14px}
+
+  /* Checklist */
+  .check{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:8px 24px;margin:16px 0}
+  .check .grp{padding:16px 0;border-bottom:1px solid var(--line)}
+  .check .grp:last-child{border-bottom:none}
+  .check h4{font-size:15px;font-weight:600;margin-bottom:10px}
+  .check label{display:flex;align-items:flex-start;gap:10px;font-size:15px;color:var(--ink-soft);margin-bottom:8px;cursor:pointer}
+  .check input{margin-top:5px;accent-color:var(--accent);width:16px;height:16px;flex-shrink:0}
+
+  footer{text-align:center;padding:48px 24px 64px;color:var(--ink-soft);font-size:13px;border-top:1px solid var(--line)}
+  @media(max-width:560px){
+    th,td{padding:10px 12px;font-size:13px}
+    header.hero{padding:64px 20px 48px}
+  }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="kicker">Guia para Times de Dev · Claude Code</div>
+    <h1>Memória &amp; Contexto<br>no Claude Code</h1>
+    <p class="lead">Como manter o contexto completo de cada projeto entre sessões gastando o mínimo de tokens.</p>
+    <div class="meta">Guia prático · baseado na documentação oficial · atualizado 2026-05</div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <!-- 1 -->
+  <section>
+    <div class="secnum">01</div>
+    <h2>O conceito que muda tudo: são duas camadas</h2>
+    <p>A maior parte do desperdício de token vem de confundir estas duas coisas:</p>
+    <table>
+      <tr><th></th><th>Contexto <span style="font-weight:400">(janela viva)</span></th><th>Memória <span style="font-weight:400">(arquivos em disco)</span></th></tr>
+      <tr><td>O que é</td><td>A conversa atual na "RAM" do modelo (~200K tokens)</td><td>Arquivos <code>.md</code> que sobrevivem entre sessões</td></tr>
+      <tr><td>Quanto dura</td><td>Só a sessão; some no <code>/clear</code> ou na compactação</td><td>Permanente, até você editar/apagar</td></tr>
+      <tr><td>Quem escreve</td><td>A conversa (você + Claude)</td><td>Você (<code>CLAUDE.md</code>) ou o Claude (auto-memory)</td></tr>
+      <tr><td>Custo de token</td><td>Alto e crescente a cada turno</td><td>Baixo e controlável</td></tr>
+    </table>
+    <div class="rule">
+      <strong>Regra de ouro:</strong> contexto é caro e volátil; memória é barata e persistente.
+      O trabalho do time é empurrar o máximo de "saber do projeto" pra <strong>memória</strong> e manter o <strong>contexto</strong> enxuto.
+    </div>
+    <p style="font-size:14px"><em>Definição de "projeto" aqui: cada pasta local onde guardamos o que está sendo desenvolvido.</em></p>
+  </section>
+
+  <!-- 2 -->
+  <section>
+    <div class="secnum">02</div>
+    <h2>Os 3 mecanismos que mantêm o contexto por projeto</h2>
+    <div class="layers">
+      <div class="layer"><div class="n">1</div><div>
+        <h4><code>CLAUDE.md</code> na raiz da pasta — o "manual do projeto"</h4>
+        <p>Carregado automaticamente toda sessão. Versionado no Git → o time inteiro herda. Aqui vão comandos de build/test, convenções, estrutura de pastas e regras.</p>
+      </div></div>
+      <div class="layer"><div class="n">2</div><div>
+        <h4>Auto-memory — o Claude aprende sozinho</h4>
+        <p>Grava aprendizados em <code>~/.claude/projects/&lt;projeto&gt;/memory/MEMORY.md</code>. Carrega as primeiras 200 linhas / 25KB por sessão; o resto fica em arquivos-tópico sob demanda. Inspecione com <code>/memory</code>.</p>
+      </div></div>
+      <div class="layer"><div class="n">3</div><div>
+        <h4>Continuidade de sessão — retomar de onde parou</h4>
+        <p>Registro de sessões + export da transcrição garantem retomar sem reconstruir contexto. No nosso ambiente usamos <code>/save-session</code> e <code>/session-output</code>.</p>
+        <p style="margin-top:8px">📎 <strong>Não tem essas duas ainda?</strong> Está tudo detalhado nos anexos: <strong>Anexo A</strong> (o que são e como usar) e <strong>Anexo B</strong> (passo a passo da instalação).</p>
+      </div></div>
+    </div>
+  </section>
+
+  <!-- 3 -->
+  <section>
+    <div class="secnum">03</div>
+    <h2>Setup necessário (uma vez por projeto)</h2>
+
+    <h3>Passo 1 — Gerar o CLAUDE.md inicial</h3>
+    <pre><code>/init</code></pre>
+    <p>O Claude analisa o codebase e cria um <code>CLAUDE.md</code> com comandos de build, test e convenções detectadas. Se já existir, sugere melhorias em vez de sobrescrever.</p>
+
+    <h3>Passo 2 — Enxugar pra menos de 200 linhas</h3>
+    <p>Arquivo grande consome token <strong>e</strong> reduz a aderência do modelo às instruções. Seja específico e verificável:</p>
+    <table>
+      <tr><th><span class="bad">✗ Vago</span></th><th><span class="good">✓ Específico</span></th></tr>
+      <tr><td>"formate o código direito"</td><td>"use 2 espaços de indentação"</td></tr>
+      <tr><td>"teste suas mudanças"</td><td>"rode <code>npm test</code> antes de commitar"</td></tr>
+      <tr><td>"mantenha organizado"</td><td>"handlers de API ficam em <code>src/api/handlers/</code>"</td></tr>
+    </table>
+
+    <h3>Passo 3 — Versionar e separar o que é pessoal</h3>
+    <ul>
+      <li><code>CLAUDE.md</code> → vai pro Git (regras do time).</li>
+      <li><code>CLAUDE.local.md</code> → preferências pessoais; adicione ao <code>.gitignore</code>.</li>
+    </ul>
+    <pre><code># .gitignore
+CLAUDE.local.md</code></pre>
+
+    <h3>Passo 4 (opcional) — Organizar regras grandes</h3>
+    <p>Se as instruções crescerem, não infle o <code>CLAUDE.md</code>. Mova workflows detalhados para <strong>Skills</strong> (carregam sob demanda) ou use <code>.claude/rules/*.md</code> com escopo por caminho.</p>
+    <div class="warn">
+      <strong>Atenção sobre imports:</strong> a sintaxe <code>@arquivo.md</code> dentro do CLAUDE.md organiza, mas <strong>NÃO economiza token</strong> — o arquivo importado é carregado inteiro toda sessão. Pra economizar de verdade, use Skills.
+    </div>
+  </section>
+
+  <!-- 4 -->
+  <section>
+    <div class="secnum">04</div>
+    <h2>Workflow durante a sessão</h2>
+
+    <h3>Registre aprendizados na hora — <code>#</code></h3>
+    <p>Quando algo precisar virar regra, comece a mensagem com <code>#</code>:</p>
+    <pre><code># daqui pra frente, usar pnpm em vez de npm neste projeto</code></pre>
+    <p>Vai pra auto-memory automaticamente. Se for regra do time, diga "adiciona ao CLAUDE.md".</p>
+
+    <h3><code>/clear</code> ao trocar de assunto — a economia nº 1</h3>
+    <p>Terminou a tarefa A e vai pra tarefa B sem relação? Rode <code>/clear</code>. Zera o contexto (a conversa), mas mantém <code>CLAUDE.md</code> + auto-memory. É o hábito que mais economiza token e quase ninguém faz.</p>
+    <div class="card" style="font-size:14px;color:var(--ink-soft)">Dica: antes de limpar, use <code>/rename</code> pra nomear a sessão e reencontrá-la depois com <code>/resume</code>.</div>
+
+    <h3><code>/compact</code> com foco antes de estourar</h3>
+    <p>Em sessões longas, em vez de deixar a compactação automática acontecer sozinha:</p>
+    <pre><code>/compact foca nas mudanças de código e no output dos testes</code></pre>
+
+    <h3>Diagnóstico</h3>
+    <pre><code>/context     → mostra o que está ocupando a janela
+/usage       → mostra o consumo de tokens
+/memory      → mostra/edita tudo que está carregado em memória</code></pre>
+  </section>
+
+  <!-- 5 -->
+  <section>
+    <div class="secnum">05</div>
+    <h2>Economia de tokens — as 5 alavancas que mais pesam</h2>
+    <ol>
+      <li><strong>Delegue exploração a subagents.</strong> "Onde está X?", "lê esses 10 arquivos" → manda um subagent. Ele usa a janela dele e devolve só o resumo; o contexto principal fica limpo.</li>
+      <li><strong><code>/clear</code> entre tarefas independentes.</strong> Melhor que arrastar uma sessão de 150K tokens onde 90% é irrelevante.</li>
+      <li><strong>Leituras escopadas.</strong> Pedido vago varre tudo; "adiciona validação na função <code>login</code> em <code>auth.ts</code>" lê quase nada.</li>
+      <li><strong>Workflow detalhado vai pra Skills, não pro CLAUDE.md.</strong> Skills carregam sob demanda; CLAUDE.md e imports <code>@</code> carregam sempre.</li>
+      <li><strong>Modelo certo pro trabalho certo.</strong> Sonnet pro grosso; Opus só pra arquitetura/decisão complexa. Menos "thinking" quando a tarefa não exige.</li>
+    </ol>
+  </section>
+
+  <!-- 6 -->
+  <section>
+    <div class="secnum">06</div>
+    <h2>Referência rápida</h2>
+    <table>
+      <tr><th>Comando</th><th>Quando usar</th></tr>
+      <tr><td><code>/init</code></td><td>1x por projeto — gera o <code>CLAUDE.md</code></td></tr>
+      <tr><td><code>/memory</code></td><td>Ver/editar tudo que está carregado em memória</td></tr>
+      <tr><td><code>#</code> no início da msg</td><td>Registrar regra/aprendizado no meio da conversa</td></tr>
+      <tr><td><code>/clear</code></td><td>Trocar de assunto (<strong>economia nº 1</strong>)</td></tr>
+      <tr><td><code>/compact [foco]</code></td><td>Sessão longa, antes de estourar a janela</td></tr>
+      <tr><td><code>/context</code></td><td>Diagnosticar o que ocupa a janela</td></tr>
+      <tr><td><code>/usage</code></td><td>Ver consumo de tokens</td></tr>
+      <tr><td><code>/rename</code> + <code>/resume</code></td><td>Nomear e retomar sessões</td></tr>
+    </table>
+  </section>
+
+  <!-- 7 -->
+  <section>
+    <div class="secnum">07</div>
+    <h2>Checklist do dev</h2>
+    <div class="check">
+      <div class="grp">
+        <h4>Ao entrar num projeto novo</h4>
+        <label><input type="checkbox">Rodei <code>/init</code></label>
+        <label><input type="checkbox">Enxuguei o <code>CLAUDE.md</code> pra &lt; 200 linhas, com regras específicas</label>
+        <label><input type="checkbox"><code>CLAUDE.md</code> está no Git; <code>CLAUDE.local.md</code> está no <code>.gitignore</code></label>
+      </div>
+      <div class="grp">
+        <h4>Durante a sessão</h4>
+        <label><input type="checkbox">Uso <code>#</code> pra gravar aprendizados que viram regra</label>
+        <label><input type="checkbox">Dou <code>/clear</code> quando troco de assunto</label>
+        <label><input type="checkbox">Uso <code>/compact [foco]</code> em sessões longas</label>
+        <label><input type="checkbox">Delego exploração pesada a subagents</label>
+      </div>
+      <div class="grp">
+        <h4>Ao sair</h4>
+        <label><input type="checkbox">Salvo a sessão pra retomar o contexto depois</label>
+      </div>
+    </div>
+  </section>
+
+  <!-- 8 -->
+  <section>
+    <div class="secnum">08</div>
+    <h2>Por que isso importa</h2>
+    <div class="rule">
+      <strong>Contexto enxuto + memória bem-cuidada = o Claude lembra do projeto inteiro gastando uma fração dos tokens.</strong>
+      <p style="margin:12px 0 0;color:var(--ink-soft)">Os dois hábitos que sozinhos resolvem 80%: <strong>CLAUDE.md versionado por projeto</strong> e <strong><code>/clear</code> disciplinado entre tarefas</strong>.</p>
+    </div>
+  </section>
+
+  <!-- Anexo A — didático -->
+  <section>
+    <div class="secnum">ANEXO A</div>
+    <h2>Entendendo o <code>save-session</code> e o <code>session-output</code> (do zero)</h2>
+    <div class="card" style="color:var(--ink-soft)">
+      Leia isto <strong>antes</strong> de instalar. É a explicação do <strong>porquê</strong> e do <strong>o quê</strong>. A instalação está no Anexo B.
+    </div>
+
+    <h3>O problema: o Claude tem "amnésia" no fim do dia</h3>
+    <p>Imagine um assistente genial, mas que <strong>esquece tudo</strong> quando você fecha a porta. No dia seguinte ele volta zerado: não lembra o que vocês fizeram, onde pararam, nem o que ficou pendente. O Claude Code é parecido entre sessões — cada vez que você fecha e reabre, a conversa some. Essas duas ferramentas resolvem isso, cada uma de um jeito.</p>
+
+    <h3>A analogia (pra fixar de uma vez)</h3>
+    <p>Pensa numa <strong>reunião de trabalho</strong>:</p>
+    <div class="layers">
+      <div class="layer"><div class="n">📝</div><div>
+        <h4><code>save-session</code> = a ata da reunião</h4>
+        <p>No fim, alguém anota: "decidimos X, ficou pendente Y, continua semana que vem". Curto, direto — é o que você lê pra retomar rápido.</p>
+      </div></div>
+      <div class="layer"><div class="n">🎥</div><div>
+        <h4><code>session-output</code> = a gravação completa</h4>
+        <p>Tudo que foi dito, do começo ao fim, arquivado numa pasta. Você não relê todo dia, mas está lá se precisar revisar ou analisar depois.</p>
+      </div></div>
+    </div>
+    <div class="rule"><strong>Uma é o resumo pra continuar. A outra é o arquivo completo pra consultar.</strong></div>
+
+    <h3>O que cada uma faz, em miúdos</h3>
+    <div class="card">
+      <h4 style="font-size:16px;margin-bottom:8px"><code>save-session</code> — o "fechamento do dia"</h4>
+      <p style="margin-bottom:8px">Quando você termina e diz "fui" / "por hoje é só" — ou digita <code>/save-session</code> — ele faz 3 coisas:</p>
+      <ol style="margin-bottom:8px">
+        <li>Anota num caderninho (<code>claude_sessions.txt</code>) qual foi a sessão e em qual projeto.</li>
+        <li>Atualiza a <strong>memória do projeto</strong> com o que foi feito e o que ficou pendente.</li>
+        <li>Pergunta se você quer também guardar a conversa inteira (e aí chama o <code>session-output</code>).</li>
+      </ol>
+      <p style="margin:0"><strong>➡️ Resultado:</strong> amanhã o Claude já "sabe" onde vocês pararam.</p>
+    </div>
+    <div class="card">
+      <h4 style="font-size:16px;margin-bottom:8px"><code>session-output</code> — o "arquivamento da conversa"</h4>
+      <p style="margin-bottom:8px">Pega a conversa inteira e salva num <code>.md</code> organizado, com:</p>
+      <ul style="margin-bottom:8px">
+        <li>um <strong>resumo executivo</strong> no topo (o que foi feito, decisões, bugs, próximos passos);</li>
+        <li><strong>etiquetas (tags)</strong> pra você achar depois;</li>
+        <li>a <strong>transcrição completa</strong> embaixo.</li>
+      </ul>
+      <p style="margin:0"><strong>➡️ Resultado:</strong> você acumula um "diário" de sessões e consegue reler 30 delas pra enxergar padrões (onde trava, que bug repete, o que funciona).</p>
+    </div>
+
+    <h3>Como fica na prática (um dia normal, do início ao fim)</h3>
+    <ol>
+      <li>Você trabalha normalmente com o Claude o dia inteiro.</li>
+      <li>No fim, você escreve uma palavra: <strong>"fui"</strong>.</li>
+      <li>O Claude dispara o <code>save-session</code> <strong>sozinho</strong> e pergunta: <em>"Quer exportar o terminal da sessão também?"</em></li>
+      <li>Você responde <strong>"sim"</strong>.</li>
+      <li>Ele faz tudo na ordem: registra a sessão → atualiza a memória → chama o <code>session-output</code> → salva a transcrição → mostra um resuminho.</li>
+      <li>No dia seguinte, ao reabrir o projeto, ele retoma <strong>com contexto</strong>.</li>
+    </ol>
+
+    <h3>Perguntas que todo iniciante faz</h3>
+    <div class="card">
+      <p style="margin-bottom:14px"><strong>"Preciso lembrar de rodar isso toda vez?"</strong><br>
+      Não. O <code>save-session</code> dispara <strong>sozinho</strong> quando você sinaliza saída ("fui", "tchau", "encerrar"). Mas dá pra chamar na mão com <code>/save-session</code>.</p>
+      <p style="margin-bottom:14px"><strong>"Preciso das duas? Dá pra usar só uma?"</strong><br>
+      O <code>save-session</code> é o principal (já salva memória e registro). O <code>session-output</code> é o extra que guarda a conversa inteira. Como um chama o outro, <strong>instale as duas</strong>.</p>
+      <p style="margin:0"><strong>"Onde os arquivos vão parar?"</strong><br>
+      A memória vai pra pasta do Claude. A transcrição vai pra pasta que <strong>você</strong> configura na instalação (Anexo B, Passo 2). O registro vai num <code>claude_sessions.txt</code>.</p>
+    </div>
+    <div class="rule">Entendeu o conceito? Agora vá pro <strong>Anexo B</strong> pra instalar as duas na sua máquina.</div>
+  </section>
+
+  <!-- Anexo B — instalação -->
+  <section>
+    <div class="secnum">ANEXO B</div>
+    <h2>Instalar as skills <code>session-output</code> e <code>save-session</code></h2>
+    <div class="card" style="color:var(--ink-soft)">
+      Já entendeu o que elas fazem (Anexo A). Agora é colocar pra funcionar. Elas trabalham juntas: <strong>save-session</strong> registra a sessão + salva memórias + (opcional) chama a <strong>session-output</strong>, que exporta a transcrição em <code>.md</code>. Os arquivos das duas vão junto com este doc.
+    </div>
+
+    <h3>Pré-requisito</h3>
+    <p><strong>Python instalado.</strong> Confira no terminal: <code>python --version</code> (precisa retornar 3.x). Se não tiver, instale do site oficial ou da Microsoft Store.</p>
+    <div class="card" style="font-size:14px;color:var(--ink-soft)">No Windows, <code>~</code> significa <code>C:\Users\&lt;seu-usuario&gt;\</code>. No Explorer dá pra usar <code>%USERPROFILE%</code>.</div>
+
+    <h3>São dois tipos diferentes (vão em pastas diferentes)</h3>
+    <table>
+      <tr><th>Artefato</th><th>Tipo</th><th>Onde instalar</th></tr>
+      <tr><td><code>session-output/</code> (pasta)</td><td>Skill</td><td><code>~/.claude/skills/session-output/</code></td></tr>
+      <tr><td><code>save-session.md</code> (arquivo)</td><td>Command</td><td><code>~/.claude/commands/save-session.md</code></td></tr>
+    </table>
+
+    <h3>Passo 1 — Instalar a skill <code>session-output</code></h3>
+    <p>Instale esta primeiro — a outra depende dela. Copie a pasta inteira <code>session-output/</code> para dentro de <code>~/.claude/skills/</code>. A estrutura final:</p>
+    <pre><code>~/.claude/skills/session-output/
+├── SKILL.md
+└── scripts/extract_session.py</code></pre>
+
+    <h3>Passo 2 — ⚙️ Ajustar o caminho de saída <span style="color:var(--bad)">(config obrigatória)</span></h3>
+    <p>Abra <code>~/.claude/skills/session-output/scripts/extract_session.py</code>. Na <strong>linha 38</strong>, troque o caminho pelo <strong>seu</strong>:</p>
+    <pre><code># o que está lá (exemplo) — qualquer caminho fixo:
+OUTPUT_BASE = Path("C:/algum/caminho/Dev/.sessions-output")
+# troque pela SUA pasta, por exemplo:
+OUTPUT_BASE = Path("C:/Users/SEU_USUARIO/Dev/.sessions-output")</code></pre>
+    <div class="warn">É aqui que as transcrições exportadas serão gravadas. Se não ajustar, o script tenta escrever numa pasta que não existe na sua máquina.</div>
+
+    <h3>Passo 3 — Instalar o command <code>save-session</code></h3>
+    <p>Copie o arquivo <code>save-session.md</code> para dentro de <code>~/.claude/commands/</code>. Caminho final: <code>~/.claude/commands/save-session.md</code>.</p>
+
+    <h3>Passo 4 (opcional) — Criar o registro de sessões</h3>
+    <p>O <code>save-session</code> grava num arquivo <code>claude_sessions.txt</code> um nível acima da pasta do projeto (ex.: na sua pasta <code>Dev/</code>). Crie um vazio antecipadamente ou deixe que ele crie na primeira execução.</p>
+
+    <h3>Passo 5 — Reiniciar o Claude Code</h3>
+    <p>Skills e commands são descobertos no início da sessão. Feche e reabra pra eles aparecerem.</p>
+
+    <h3>Como verificar que funcionou</h3>
+    <ul>
+      <li>Digite <code>/</code> e confira se <code>/save-session</code> aparece na lista.</li>
+      <li>Peça: <em>"exporta essa sessão"</em> → a skill <code>session-output</code> roda e gera um <code>.md</code> na sua <code>OUTPUT_BASE</code>.</li>
+      <li>Ou sinalize encerramento (<em>"fui"</em>, <em>"por hoje é só"</em>) → o <code>save-session</code> dispara sozinho e pergunta se quer arquivar.</li>
+    </ul>
+
+    <div class="check">
+      <div class="grp">
+        <h4>Resumo de bolso da instalação</h4>
+        <label><input type="checkbox">Python OK (<code>python --version</code>)</label>
+        <label><input type="checkbox">Pasta <code>session-output/</code> copiada pra <code>~/.claude/skills/</code></label>
+        <label><input type="checkbox"><strong>Linha 38 do <code>extract_session.py</code> apontando pra MINHA pasta</strong></label>
+        <label><input type="checkbox"><code>save-session.md</code> copiado pra <code>~/.claude/commands/</code></label>
+        <label><input type="checkbox">Reiniciei o Claude Code e <code>/save-session</code> aparece</label>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  Baseado na documentação oficial do Claude Code · code.claude.com/docs · 2026-05
+</footer>
+
+</body>
+</html>
